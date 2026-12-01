@@ -48,7 +48,7 @@
     "babel-jest": "^30.5.2",
     "babel-loader": "^10.1.1",
     "css-minimizer-webpack-plugin": "^8.0.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "file-loader": "^6.2.0",
     "globals": "^17.14.0",
     "i18next": "22.5.1",
