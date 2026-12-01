@@ -51,7 +51,7 @@
     "eslint": "^10.15.0",
     "file-loader": "^6.2.0",
     "globals": "^17.14.0",
-    "i18next": "22.5.1",
+    "i18next": "26.3.4",
     "jest": "30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "mini-css-extract-plugin": "^2.10.2",
