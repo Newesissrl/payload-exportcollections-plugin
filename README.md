@@ -44,9 +44,9 @@ The plugin may expects a `config` object defined like this:
 ```js
 export type ExportCollectionsPluginConfig = {
   disabledCollections?: string[];
-  rootDir?: string;
   jsonReplacer?: (key: string, value: any) => any;
   csvOptions?: Json2CsvOptions;
+  maxDocs?: number;
   componentPlacement?:
     | "AfterList"
     | "AfterListTable"
@@ -58,10 +58,22 @@ export type ExportCollectionsPluginConfig = {
 where:
 
 - `disabledCollections` is a list of collections' slugs that you want to exclude from the plugin's enrichment.
-- `rootDir` is the directory where to temporarily store the exported files
+- `maxDocs` is the maximum number of documents in one export (default `10000`). When a list has more, the export stops there and the response carries an `X-Export-Truncated` header.
 - `componentPlacement` identify where to place the component
 - `jsonReplacer` is a function useful to replace fields (and/or omit them in the final result). see [here](https://dillionmegida.com/p/second-argument-in-json-stringify/#function-replacers)
 - `csvOptions` is the same implementation as per the core [json-2-csv](https://www.npmjs.com/package/json-2-csv) package. see [here](https://mrodrig.github.io/json-2-csv/)
+  `preventCsvInjection` is on by default (values starting with a formula character are neutralised); set it to `false` in `csvOptions` to turn it off.
+- `rootDir` is deprecated and ignored since 1.2.0.
+
+### How exports work
+
+Each enabled collection gets one endpoint, `GET /api/<collection>/export?type=csv|json`, which the list buttons call. It accepts the list view's `where`, `search` and `sort` parameters and returns the file in the response; nothing is written to disk.
+
+- Only signed-in users can export.
+- The export runs with the caller's permissions: the collection's read access, its read filters and field-level read access apply, exactly as for a normal list request.
+- Only the collection in the URL is exported.
+
+Up to 1.1.0 the plugin used `/save-exports` and `/download-exports` endpoints. They have been removed; update to 1.2.0 or later.
 
 ## Notes
 

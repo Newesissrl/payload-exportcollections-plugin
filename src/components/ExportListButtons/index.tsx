@@ -2,7 +2,7 @@ import { Button } from "mzinga/components/elements";
 import { useConfig } from "mzinga/components/utilities";
 import { useSearchParams } from "mzinga/dist/admin/components/utilities/SearchParams";
 import qs from "qs";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createUseStyles } from "react-jss";
 
@@ -16,31 +16,19 @@ const useStyles = createUseStyles({
         marginRight: 0,
       },
     },
-    "& .hidden": {
-      display: "none",
-    },
   },
 });
 const ExportTypes = {
   JSON: "json",
   CSV: "csv",
 };
-const DownloadExportFile = ({ slug, type, fileName }) => {
-  const {
-    routes: { api },
-  } = useConfig();
 
-  return (
-    <a
-      className="hidden"
-      target="_download"
-      id={`download-${type}`}
-      href={`${api}/${slug}/download-exports?filePath=${fileName}`}
-    >
-      {`download-${type}`}
-    </a>
-  );
+const fileNameFrom = (res: Response, fallback: string): string => {
+  const disposition = res.headers?.get?.("Content-Disposition") || "";
+  const match = /filename="([^"]+)"/.exec(disposition);
+  return match ? match[1] : fallback;
 };
+
 const ExportButton = ({ onClick, type, disabled }) => {
   const { t } = useTranslation("general");
   return (
@@ -54,14 +42,14 @@ const ExportButton = ({ onClick, type, disabled }) => {
     </Button>
   );
 };
+
 export const ExportListButtons = ({ collection }) => {
   const params = useSearchParams();
   const classes = useStyles();
-  const [fileNameCSV, setFileNameCSV] = useState(null);
-  const [fileNameJSON, setFileNameJSON] = useState(null);
-  const [userInfo, setUserInfo] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
-  const { slug } = collection;
+  const [hasFailed, setHasFailed] = useState(false);
+  const { t } = useTranslation("general");
+  const { slug } = collection || {};
   const config = useConfig();
   if (!(config && config.serverURL)) {
     return null;
@@ -70,72 +58,54 @@ export const ExportListButtons = ({ collection }) => {
     routes: { api },
     serverURL,
   } = config;
-  const save = async (exportType) => {
+  const exportList = async (exportType: string) => {
     setIsExporting(true);
-    const query = qs.stringify({
-      ...params,
-      id: userInfo.id,
-      type: exportType,
-      slug,
-    });
-    const filePath = await fetch(
-      `${serverURL}${api}/${slug}/save-exports?${query}`,
-      {
+    setHasFailed(false);
+    try {
+      const query = qs.stringify({
+        where: params?.where,
+        search: params?.search,
+        sort: params?.sort,
+        type: exportType,
+      });
+      const res = await fetch(`${serverURL}${api}/${slug}/export?${query}`, {
+        credentials: "include",
         method: "GET",
+      });
+      if (!res.ok) {
+        setHasFailed(true);
+        return;
       }
-    ).then((res) => res.text());
-    setIsExporting(false);
-    if (exportType === ExportTypes.CSV) {
-      setFileNameCSV(filePath);
-      return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileNameFrom(res, `exports-${slug}.${exportType}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setHasFailed(true);
+    } finally {
+      setIsExporting(false);
     }
-    setFileNameJSON(filePath);
   };
-  useEffect(() => {
-    if (!fileNameCSV) {
-      return;
-    }
-    document.getElementById("download-csv").click();
-  }, [fileNameCSV]);
-  useEffect(() => {
-    if (!fileNameJSON) {
-      return;
-    }
-    document.getElementById("download-json").click();
-  }, [fileNameJSON]);
-  useEffect(() => {
-    const getUserInfo = async () => {
-      const userData = await fetch(`${serverURL}${api}/users/me`).then((res) =>
-        res.json()
-      );
-      setUserInfo(userData.user);
-    };
-    getUserInfo();
-  }, [serverURL, api, setUserInfo]);
   return (
-    userInfo && (
-      <div className={classes.buttons}>
-        {fileNameCSV && (
-          <DownloadExportFile fileName={fileNameCSV} slug={slug} type={"csv"} />
-        )}
-        <ExportButton
-          type={ExportTypes.CSV}
-          onClick={save}
-          disabled={isExporting}
-        />
-        {fileNameJSON && (
-          <DownloadExportFile
-            fileName={fileNameJSON}
-            slug={slug}
-            type={"json"}
-          />
-        )}
-        <ExportButton
-          type={ExportTypes.JSON}
-          onClick={save}
-          disabled={isExporting}
-        />
-      </div>
-    )
+    <div className={classes.buttons}>
+      {hasFailed && (
+        <span role="alert">{t("export-list-failed", "Export failed")}</span>
+      )}
+      <ExportButton
+        type={ExportTypes.CSV}
+        onClick={exportList}
+        disabled={isExporting}
+      />
+      <ExportButton
+        type={ExportTypes.JSON}
+        onClick={exportList}
+        disabled={isExporting}
+      />
+    </div>
   );
 };
